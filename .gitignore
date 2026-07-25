@@ -1,0 +1,25 @@
+# Dados processados (gerados) e brutos pesados
+data/processed/
+# data/raw/         # descomente se não quiser versionar a base original
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+*.crc
+_SUCCESS
+
+# Streamlit / segredos
+.streamlit/secrets.toml
+
+# SO
+.DS_Store
+Thumbs.db

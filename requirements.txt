@@ -1,0 +1,10 @@
+# DEPLOY (Streamlit Community Cloud) — dependências LEVES do app.
+# O modelo servido é scikit-learn (.pkl); não precisa de PySpark/Java aqui.
+streamlit>=1.30
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.3
+pyarrow>=14.0
+matplotlib>=3.7
+
+# Para reproduzir a ANÁLISE e o TREINO em PySpark, use requirements-dev.txt.
