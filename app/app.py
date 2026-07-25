@@ -39,20 +39,53 @@ st.set_page_config(page_title="Passos Mágicos · Risco de Defasagem",
 LAG_SRC = ["INDE", "IDA", "IEG", "DEFASAGEM"]
 
 
+# Colunas de features do modelo (devem casar com o Módulo 3)
+BASE = ["INDE", "IAN", "IDA", "IEG", "IAA", "IPS", "IPV", "DEFASAGEM"]
+CTX = ["IDADE", "ANOS_PM", "FASE_NIVEL", "PEDRA_ORD"]
+FEATURES = (BASE + CTX
+            + [f"{c}_lag" for c in LAG_SRC]
+            + [f"d_{c}" for c in LAG_SRC]
+            + [f"{c}_mm" for c in LAG_SRC]
+            + ["GEN_F"])
+
+
 # ----------------------------------------------------------------------------
 # Carregamento (cacheado)
 # ----------------------------------------------------------------------------
-@st.cache_resource
-def load_model():
-    with open(MODEL_PKL, "rb") as f:
-        return pickle.load(f)
-
-
 @st.cache_data
 def load_panel():
     if PANEL_CSV.exists():
         return pd.read_csv(PANEL_CSV)
     return pd.DataFrame()
+
+
+@st.cache_resource
+def get_model():
+    """Treina o modelo na inicialização, a partir do painel (CSV).
+
+    Treinar no app (em vez de carregar um .pkl) evita problemas de
+    incompatibilidade de versão do scikit-learn entre o ambiente de treino e o
+    de deploy — a causa clássica de erro no Streamlit Community Cloud.
+    A engenharia de features é a mesma do Módulo 3 (PySpark); aqui apenas o
+    estágio final (sklearn) é reproduzido para servir o app. É rápido (~1 s).
+    """
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.impute import SimpleImputer
+
+    panel = load_panel()
+    if panel.empty:
+        return None
+    d = engineer_features(panel)
+    d = d[d["DEF_next"].notna()].copy()
+    X = d.reindex(columns=FEATURES).astype(float)
+    y = d["DEF_next"].astype(int).values
+
+    imputer = SimpleImputer(strategy="median")
+    Xi = imputer.fit_transform(X)
+    model = RandomForestClassifier(
+        n_estimators=300, max_depth=7, random_state=42, class_weight="balanced")
+    model.fit(Xi, y)
+    return {"model": model, "imputer": imputer, "features": FEATURES}
 
 
 @st.cache_data
@@ -93,15 +126,16 @@ def risco_label(p):
 # ----------------------------------------------------------------------------
 # App
 # ----------------------------------------------------------------------------
-art = load_model() if MODEL_PKL.exists() else None
 panel = load_panel()
 metrics = load_metrics()
+art = get_model()
 
 st.title("🎓 Passos Mágicos — Alerta de Risco de Defasagem")
 st.caption("Datathon PosTech · Fase 5 — storytelling executivo + modelo preditivo (PySpark ML)")
 
 if art is None:
-    st.error("Modelo não encontrado. Gere `models/modelo_risco_defasagem.pkl` (Módulo 3).")
+    st.error("Painel não encontrado (data/processed/pede_painel_longo.csv). "
+             "Gere o painel no Módulo 1 e inclua o CSV no repositório.")
     st.stop()
 
 aba1, aba2, aba3 = st.tabs(
